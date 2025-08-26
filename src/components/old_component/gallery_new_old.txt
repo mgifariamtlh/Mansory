@@ -1,0 +1,44 @@
+import React from "react";
+import Masonry from './Masonry';
+
+const Gallery = () => {
+  const availableIds = [
+    10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+    20, 21, 22, 23, 24, 25, 29, 30, 31, 32,
+    33, 34, 35, 36, 37, 38, 39, 40, 41, 42,
+    43, 44, 45, 46, 47, 48, 49, 50, 51, 52,
+    53, 54, 55, 56, 57, 58, 59, 60, 61, 62,
+  ];
+
+  const items = availableIds.map((id, index) => {
+    const width = 1080;
+    const heightOriginal = Math.floor(Math.random() * 600) + 1200;
+    const heightScaled = Math.floor(heightOriginal / 3);
+
+    return {
+      id: `${index + 1}`,
+      img: `https://picsum.photos/id/${id}/${width}/${heightOriginal}`,
+      url: `https://example.com/item-${index + 1}`,
+      height: heightScaled,
+    };
+  });
+
+  return (
+    <Masonry
+      items={items}
+      ease="power3.out"
+      duration={0.6}
+      stagger={0.05}
+      animateFrom="bottom"
+      scaleOnHover={true}
+      hoverScale={0.95}
+      blurToFocus={true}
+      colorShiftOnHover={false}
+      // lazyLoad={true}
+      // batchSize={12}
+      // loadThreshold={500}
+    />
+  );
+};
+
+export default Gallery;

@@ -1,0 +1,129 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { gsap } from "gsap";
+
+const useMedia = (queries, values, defaultValue) => {
+  const get = () => values[queries.findIndex((q) => matchMedia(q).matches)] ?? defaultValue;
+  const [value, setValue] = useState(get);
+
+  useEffect(() => {
+    const handler = () => setValue(get);
+    queries.forEach((q) => matchMedia(q).addEventListener("change", handler));
+    return () => queries.forEach((q) => matchMedia(q).removeEventListener("change", handler));
+  }, [queries]);
+
+  return value;
+};
+
+const useMeasure = () => {
+  const ref = useRef(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  useLayoutEffect(() => {
+    if (!ref.current) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setSize({ width, height });
+    });
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+
+  return [ref, size];
+};
+
+const Masonry = ({ items }) => {
+  const columns = useMedia(
+    ["(min-width:1500px)", "(min-width:1000px)", "(min-width:600px)", "(min-width:400px)"],
+    [5, 4, 3, 2],
+    1
+  );
+
+  const [containerRef, { width }] = useMeasure();
+  const [loadedImages, setLoadedImages] = useState({});
+  const observer = useRef(null);
+
+  const grid = useMemo(() => {
+    if (!width) return [];
+    const colHeights = new Array(columns).fill(0);
+    const gap = 16;
+    const totalGaps = (columns - 1) * gap;
+    const columnWidth = (width - totalGaps) / columns;
+
+    return items.map((child) => {
+      const col = colHeights.indexOf(Math.min(...colHeights));
+      const x = col * (columnWidth + gap);
+      const height = child.height / 2;
+      const y = colHeights[col];
+
+      colHeights[col] += height + gap;
+      return { ...child, x, y, w: columnWidth, h: height };
+    });
+  }, [columns, items, width]);
+
+  useEffect(() => {
+    observer.current = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const key = entry.target.getAttribute("data-key");
+            setLoadedImages((prev) => ({ ...prev, [key]: true }));
+            observer.current.unobserve(entry.target);
+          }
+        });
+      },
+      { rootMargin: "200px" }
+    );
+  }, []);
+
+  useLayoutEffect(() => {
+    grid.forEach((item) => {
+      const el = document.querySelector(`[data-key="${item.id}"]`);
+      if (el) {
+        gsap.to(el, {
+          x: item.x,
+          y: item.y,
+          width: item.w,
+          height: item.h,
+          duration: 0.6,
+          ease: "power3.out",
+        });
+      }
+    });
+  }, [grid]);
+
+  return (
+    <div ref={containerRef} className="relative w-full px-4 my-4 min-h-screen pb-24">
+      {grid.map((item) => (
+        <div
+          key={item.id}
+          data-key={item.id}
+          ref={(el) => {
+            if (el && observer.current) observer.current.observe(el);
+          }}
+          className="absolute box-content overflow-hidden rounded-[10px] shadow-[0px_10px_50px_-10px_rgba(0,0,0,0.2)]"
+          style={{ willChange: "transform, width, height, opacity" }}
+        >
+          {loadedImages[item.id] ? (
+            <img
+              src={item.img}
+              alt=""
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm bg-[#eee]">
+              Loading...
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export default Masonry;
